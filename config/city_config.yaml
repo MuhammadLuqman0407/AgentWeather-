@@ -1,0 +1,34 @@
+
+project:
+  name: AgentWeather
+
+city:
+  name: Islamabad
+  country: Pakistan
+  country_code: PK
+
+  # Reference coordinates for Islamabad
+  latitude: 33.6844
+  longitude: 73.0479
+
+  # Pakistan Standard Time
+  timezone: Asia/Karachi
+
+weather:
+  provider: OpenWeather
+  units: metric
+  language: en
+  endpoint: https://api.openweathermap.org/data/2.5/weather
+
+air_quality:
+  provider: AQICN
+  city_info_file: data/processed/islamabad_city_info.json
+  primary_station_id: A541420
+  primary_station_url: https://aqicn.org/station/@541420/
+  networks: all
+  geo_endpoint: https://api.waqi.info/feed/geo:{latitude};{longitude}/
+  station_endpoint: https://api.waqi.info/feed/{station_ref}/
+  search_endpoint: https://api.waqi.info/search/
+  bounds_endpoint: https://api.waqi.info/map/bounds/
+  search_keyword: Islamabad
+  nearby_box_degrees: 0.25
