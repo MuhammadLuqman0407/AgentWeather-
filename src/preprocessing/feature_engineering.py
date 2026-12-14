@@ -33,33 +33,28 @@ def create_features(df):
     df["hour_sin"] = np.sin(2 * np.pi * df["hour"] / 24.0)
     df["hour_cos"] = np.cos(2 * np.pi * df["hour"] / 24.0)
 
+    if "wind_direction" in df.columns:
+        wind_rad = np.deg2rad(pd.to_numeric(df["wind_direction"], errors="coerce"))
+        df["wind_dir_sin"] = np.sin(wind_rad)
+        df["wind_dir_cos"] = np.cos(wind_rad)
+
     has_city = "city" in df.columns
 
-    if "temperature_c" in df.columns:
+    for metric in ("temperature_c", "humidity", "pressure", "wind_speed", "aqi"):
+        if metric not in df.columns:
+            continue
+        short_name = "temperature" if metric == "temperature_c" else metric
         if has_city:
-            df["temperature_change"] = df.groupby("city")["temperature_c"].diff()
-            df["temperature_rolling_3h"] = (
-                df.groupby("city")["temperature_c"]
+            df[f"{short_name}_change"] = df.groupby("city")[metric].diff()
+            df[f"{short_name}_rolling_3h"] = (
+                df.groupby("city")[metric]
                 .rolling(window=3)
                 .mean()
                 .reset_index(level=0, drop=True)
             )
         else:
-            df["temperature_change"] = df["temperature_c"].diff()
-            df["temperature_rolling_3h"] = df["temperature_c"].rolling(window=3).mean()
-
-    if "aqi" in df.columns:
-        if has_city:
-            df["aqi_change"] = df.groupby("city")["aqi"].diff()
-            df["aqi_rolling_3h"] = (
-                df.groupby("city")["aqi"]
-                .rolling(window=3)
-                .mean()
-                .reset_index(level=0, drop=True)
-            )
-        else:
-            df["aqi_change"] = df["aqi"].diff()
-            df["aqi_rolling_3h"] = df["aqi"].rolling(window=3).mean()
+            df[f"{short_name}_change"] = df[metric].diff()
+            df[f"{short_name}_rolling_3h"] = df[metric].rolling(window=3).mean()
 
     return df
 
@@ -80,3 +75,32 @@ def create_targets(df, horizon_hours=24):
 
     return df
 
+
+def split_training_and_forecast_rows(df, horizon_hours=24):
+    """Split processed DataFrame into labeled training rows and newest forecast-only rows.
+
+    Rows within the newest `horizon_hours` (default 24h) lack future target
+    observations and must only be used for forecasting, never model training.
+    """
+
+    target_cols = [
+        f"{col}_target_{horizon_hours}h"
+        for col in TARGET_COLUMNS
+        if f"{col}_target_{horizon_hours}h" in df.columns
+    ]
+    if df.empty or not target_cols:
+        return df.iloc[0:0].copy(), df.copy()
+
+    if "timestamp" in df.columns:
+        timestamps = pd.to_datetime(df["timestamp"], utc=True)
+        cutoff = timestamps.max() - pd.Timedelta(hours=horizon_hours)
+        is_newest_window = timestamps > cutoff
+        has_any_target = df[target_cols].notna().any(axis=1)
+        training_df = df[(~is_newest_window) & has_any_target].copy().reset_index(drop=True)
+        forecast_df = df[is_newest_window].copy().reset_index(drop=True)
+        return training_df, forecast_df
+
+    has_any_target = df[target_cols].notna().any(axis=1)
+    training_df = df[has_any_target].copy().reset_index(drop=True)
+    forecast_df = df[~has_any_target].copy().reset_index(drop=True)
+    return training_df, forecast_df
