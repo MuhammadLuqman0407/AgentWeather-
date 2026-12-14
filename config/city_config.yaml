@@ -19,6 +19,11 @@ weather:
   units: metric
   language: en
   endpoint: https://api.openweathermap.org/data/2.5/weather
+  forecast_endpoint: https://api.openweathermap.org/data/2.5/forecast
+  air_pollution_endpoint: https://api.openweathermap.org/data/2.5/air_pollution
+  air_pollution_history_endpoint: https://api.openweathermap.org/data/2.5/air_pollution/history
+  historical_archive_endpoint: https://archive-api.open-meteo.com/v1/archive
+  historical_uv_endpoint: https://air-quality-api.open-meteo.com/v1/air-quality
 
 air_quality:
   provider: AQICN
@@ -32,3 +37,12 @@ air_quality:
   bounds_endpoint: https://api.waqi.info/map/bounds/
   search_keyword: Islamabad
   nearby_box_degrees: 0.25
+
+feature_store:
+  provider: Hopsworks
+  raw_feature_group: islamabad_raw_observations
+  features_feature_group: islamabad_weather_aqi_features
+  version: 2
+  fusion_strategy: priority_with_separate_columns
+  aqi_tolerance_hours: 2
+  forecast_horizon_hours: 24
