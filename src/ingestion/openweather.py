@@ -24,38 +24,80 @@ def load_city_config():
     return config
 
 
+def _get_openweather_api_key():
+    """Return OpenWeather API key from .env."""
+
+    api_key = os.getenv("OPENWEATHER_API_KEY") or os.getenv("OPENWEATHER_KEY")
+    if not api_key:
+        raise ValueError("OPENWEATHER_API_KEY (or OPENWEATHER_KEY) is missing in .env")
+    return api_key
+
+
+def _fetch_openweather(url, extra_params=None):
+    """Call an OpenWeather endpoint configured with Islamabad coordinates."""
+
+    config = load_city_config()
+    city = config["city"]
+    weather = config["weather"]
+    params = {
+        "lat": city["latitude"],
+        "lon": city["longitude"],
+        "appid": _get_openweather_api_key(),
+        "units": weather["units"],
+        "lang": weather["language"],
+    }
+    if extra_params:
+        params.update(extra_params)
+
+    response = requests.get(url, params=params, timeout=20)
+    response.raise_for_status()
+    return response.json()
+
+
+def get_current_weather():
+    """Fetch raw current weather JSON from OpenWeather."""
+
+    config = load_city_config()
+    return _fetch_openweather(config["weather"]["endpoint"])
+
+
+def get_weather_forecast():
+    """Fetch raw 5-day / 3-hour forecast JSON from OpenWeather (includes rain probability)."""
+
+    config = load_city_config()
+    url = config["weather"].get(
+        "forecast_endpoint", "https://api.openweathermap.org/data/2.5/forecast"
+    )
+    return _fetch_openweather(url)
+
+
+def get_current_air_pollution():
+    """Fetch raw current air-pollution JSON from OpenWeather."""
+
+    config = load_city_config()
+    url = config["weather"].get(
+        "air_pollution_endpoint", "https://api.openweathermap.org/data/2.5/air_pollution"
+    )
+    return _fetch_openweather(url)
+
+
+def get_historical_air_pollution(start_ts, end_ts):
+    """Fetch hourly historical air-pollution JSON from OpenWeather between Unix timestamps."""
+
+    config = load_city_config()
+    url = config["weather"].get(
+        "air_pollution_history_endpoint",
+        "https://api.openweathermap.org/data/2.5/air_pollution/history",
+    )
+    return _fetch_openweather(url, {"start": int(start_ts), "end": int(end_ts)})
+
+
 def get_city_information():
     """Get Islamabad information from OpenWeather."""
 
     config = load_city_config()
-
-    api_key = os.getenv("OPENWEATHER_API_KEY") or os.getenv("OPENWEATHER_KEY")
-
-    if not api_key:
-        raise ValueError("OPENWEATHER_API_KEY (or OPENWEATHER_KEY) is missing in .env")
-
     city = config["city"]
-    weather = config["weather"]
-
-    url = weather["endpoint"]
-
-    params = {
-        "lat": city["latitude"],
-        "lon": city["longitude"],
-        "appid": api_key,
-        "units": weather["units"],
-        "lang": weather["language"]
-    }
-
-    response = requests.get(
-        url,
-        params=params,
-        timeout=20
-    )
-
-    response.raise_for_status()
-
-    data = response.json()
+    data = get_current_weather()
 
     # Convert Unix timestamps into UTC datetimes
     sunrise_utc = datetime.fromtimestamp(
